@@ -1,65 +1,107 @@
-import Image from "next/image";
+function parseCSV(text: string) {
+  const rows: string[][] = [];
+  const lines = text.split("\n");
+  for (const line of lines) {
+    const cols: string[] = [];
+    let current = "";
+    let inQuotes = false;
+    for (const char of line) {
+      if (char === '"') {
+        inQuotes = !inQuotes;
+      } else if (char === "," && !inQuotes) {
+        cols.push(current.trim());
+        current = "";
+      } else {
+        current += char;
+      }
+    }
+    cols.push(current.trim());
+    rows.push(cols);
+  }
+  return rows;
+}
 
-export default function Home() {
+export default async function Home() {
+  const url = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRNimbJV6Qm5X9AhYAgiIy17F2u4CPH5cuARAvQlRrMwVylOESToDl3UmjVWKuJzaXYqJx5fGk8YCU4/pub?gid=1785048953&single=true&output=csv";
+
+  const res = await fetch(url, { next: { revalidate: 60 } });
+  const text = await res.text();
+  const rows = parseCSV(text);
+  const dataRows = rows.slice(1).filter(r => r[5]?.trim());
+
+  const ninos = dataRows.map(cols => ({
+    padre: `${cols[0]} ${cols[1]}`.trim(),
+    nombreNino: cols[5],
+    fechaNac: cols[6],
+    edad: cols[21],
+    nivel: cols[7],
+    abonado: cols[8],
+    notas: cols[9],
+    formato: cols[10],
+    semanas: cols[11],
+    autobus: cols[12],
+    madrugadores: cols[13],
+    piscina: cols[14],
+    pagado: cols[15],
+  }));
+
+  const conAlergias = ninos.filter(n => n.notas && n.notas.length > 3 && !n.notas.toLowerCase().includes("amigo") && !n.notas.toLowerCase().includes("gustar") && !n.notas.toLowerCase().includes("grupo") && !n.notas.toLowerCase().includes("cole"));
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div>
+      <h1 className="text-3xl font-bold mb-1">🏠 Panel principal</h1>
+      <p className="text-gray-500 mb-6">{ninos.length} inscritos en total</p>
+
+      <div className="grid grid-cols-2 gap-4 mb-8 md:grid-cols-4">
+        <div className="bg-white rounded-xl shadow p-4 text-center">
+          <p className="text-4xl font-bold text-green-600">{ninos.length}</p>
+          <p className="text-gray-500 mt-1">Inscritos</p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+        <div className="bg-white rounded-xl shadow p-4 text-center">
+          <p className="text-4xl font-bold text-blue-600">{ninos.filter(n => n.formato?.includes("Completa")).length}</p>
+          <p className="text-gray-500 mt-1">Jornada completa</p>
         </div>
-      </main>
+        <div className="bg-white rounded-xl shadow p-4 text-center">
+          <p className="text-4xl font-bold text-yellow-600">{ninos.filter(n => n.formato?.includes("Media")).length}</p>
+          <p className="text-gray-500 mt-1">Media jornada</p>
+        </div>
+        <div className="bg-white rounded-xl shadow p-4 text-center">
+          <p className="text-4xl font-bold text-red-500">{conAlergias.length}</p>
+          <p className="text-gray-500 mt-1">Con alergias/notas</p>
+        </div>
+      </div>
+
+      <h2 className="text-xl font-bold mb-3">👦 Todos los inscritos</h2>
+      <div className="overflow-x-auto bg-white rounded-xl shadow">
+        <table className="w-full border-collapse">
+          <thead className="bg-green-600 text-white">
+            <tr>
+              <th className="p-3 text-left">Niño/a</th>
+              <th className="p-3 text-left">Edad</th>
+              <th className="p-3 text-left">Formato</th>
+              <th className="p-3 text-left">Semanas</th>
+              <th className="p-3 text-left">⚠️ Notas</th>
+              <th className="p-3 text-left">Pago</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ninos.map((n, i) => (
+              <tr key={i} className={i % 2 === 0 ? "bg-gray-50" : "bg-white"}>
+                <td className="p-3 font-medium">{n.nombreNino}</td>
+                <td className="p-3">{n.edad} años</td>
+                <td className="p-3">
+                  <span className={`px-2 py-1 rounded text-xs font-medium ${n.formato?.includes("Media") ? "bg-yellow-100 text-yellow-800" : "bg-green-100 text-green-800"}`}>
+                    {n.formato?.includes("Media") ? "Media" : "Completa"}
+                  </span>
+                </td>
+                <td className="p-3 text-sm text-gray-600">{n.semanas}</td>
+                <td className="p-3 text-sm text-orange-600">{n.notas}</td>
+                <td className="p-3 text-sm font-medium">{n.pagado}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
